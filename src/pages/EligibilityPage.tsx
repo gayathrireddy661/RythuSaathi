@@ -12,11 +12,13 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { PaymentModal } from '../components/PaymentModal';
 import { FARMING_TYPES, INDIAN_STATES } from '../data/constants';
 import type { EligibilityResponse, EligibilityResultItem } from '../types';
 
 export const EligibilityPage: React.FC = () => {
   const { farmer, t, localizeCategory, localizeFarmingType, localizeDoc } = useApp();
+  const [showAssistModal, setShowAssistModal] = useState(false);
 
   const [form, setForm] = useState({
     state: farmer?.state || 'Telangana',
@@ -33,8 +35,7 @@ export const EligibilityPage: React.FC = () => {
   const [result, setResult] = useState<EligibilityResponse | null>(null);
   const [activeTab, setActiveTab] = useState<'potentially_eligible' | 'more_info_required' | 'not_eligible'>('potentially_eligible');
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runCheck = async () => {
     setError('');
     setLoading(true);
     try {
@@ -51,6 +52,11 @@ export const EligibilityPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runCheck();
   };
 
   const renderCard = (item: EligibilityResultItem) => {
@@ -368,6 +374,52 @@ export const EligibilityPage: React.FC = () => {
               result.results[activeTab].map(renderCard)
             )}
           </div>
+
+          {/* Free Service vs Optional Premium Assistance */}
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            <div className="card border-brand-200 bg-brand-50/60 p-6">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-extrabold text-brand-950">Free Service</h3>
+                <span className="rounded-full bg-brand-700 px-3 py-1 text-sm font-extrabold text-white">
+                  ₹0
+                </span>
+              </div>
+              <ul className="mt-4 space-y-2 text-sm text-brand-950">
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Browse government schemes</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Enter basic details & check eligibility</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> View scheme benefits & documents</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Get official .gov.in application links</li>
+              </ul>
+            </div>
+
+            <div className="card border-harvest-500/40 bg-harvest-50/50 p-6">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-extrabold text-brand-950">Optional Human Assistance</h3>
+                <span className="rounded-full bg-harvest-500 px-3 py-1 text-sm font-extrabold text-white">
+                  ₹49
+                </span>
+              </div>
+              <ul className="mt-4 space-y-2 text-sm text-stone-800">
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-harvest-600" /> Personalized application guidance</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-harvest-600" /> Help understanding required documents</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-harvest-600" /> Assisted application support</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-harvest-600" /> Support from a trained representative</li>
+              </ul>
+              <button
+                type="button"
+                onClick={() => setShowAssistModal(true)}
+                className="btn-accent mt-5 w-full !py-2.5 !text-sm"
+              >
+                Request Optional Assistance (₹49)
+              </button>
+            </div>
+          </div>
+
+          <PaymentModal
+            open={showAssistModal}
+            planKey="eligibility_49"
+            onClose={() => setShowAssistModal(false)}
+          />
         </div>
       )}
     </div>

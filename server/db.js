@@ -41,6 +41,7 @@ export async function initDatabase() {
       owns_land TEXT NOT NULL DEFAULT 'yes',
       has_bank_account TEXT NOT NULL DEFAULT 'yes',
       preferred_language TEXT NOT NULL DEFAULT 'en',
+      common_docs_json TEXT NOT NULL DEFAULT '{}',
       is_demo INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -137,7 +138,70 @@ export async function initDatabase() {
       sources_json TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      farmer_id INTEGER,
+      session_id TEXT NOT NULL DEFAULT 'default',
+      plan_key TEXT NOT NULL,
+      amount_inr INTEGER NOT NULL,
+      payment_method TEXT NOT NULL DEFAULT 'UPI',
+      transaction_id TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'paid',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS password_reset_otps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      mobile TEXT NOT NULL,
+      otp TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS farmer_documents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      farmer_id INTEGER NOT NULL,
+      doc_key TEXT NOT NULL,
+      file_name TEXT NOT NULL DEFAULT '',
+      mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+      image_data TEXT NOT NULL,
+      uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(farmer_id, doc_key),
+      FOREIGN KEY (farmer_id) REFERENCES farmers(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS managed_farmers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agent_farmer_id INTEGER,
+      session_id TEXT NOT NULL DEFAULT 'default',
+      name TEXT NOT NULL,
+      mobile TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL,
+      district TEXT NOT NULL,
+      village TEXT NOT NULL DEFAULT '',
+      owns_land TEXT NOT NULL DEFAULT 'yes',
+      land_size_acres REAL NOT NULL DEFAULT 0,
+      farming_type TEXT NOT NULL DEFAULT 'Food Crops',
+      farmer_category TEXT NOT NULL DEFAULT 'individual',
+      has_bank_account TEXT NOT NULL DEFAULT 'yes',
+      eligible_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
+
+  // Ensure new columns exist for older SQLite databases
+  try {
+    dbInstance.run(`ALTER TABLE farmers ADD COLUMN common_docs_json TEXT NOT NULL DEFAULT '{}'`);
+  } catch {
+    // column already exists
+  }
+  try {
+    dbInstance.run(`ALTER TABLE subscriptions ADD COLUMN transaction_id TEXT NOT NULL DEFAULT ''`);
+  } catch {
+    // column already exists
+  }
 
   saveDb();
   return dbInstance;

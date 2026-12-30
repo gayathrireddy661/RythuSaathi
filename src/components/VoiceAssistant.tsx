@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bot,
+  Lock,
   MessageSquare,
   Mic,
   MicOff,
@@ -13,14 +14,23 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { PaymentModal } from './PaymentModal';
 import { LANGUAGE_OPTIONS, SPEECH_LANG_MAP } from '../i18n/translations';
 import type { Language } from '../types';
 
+const VOICE_FREE_LIMIT = 2;
+const VOICE_USES_KEY = 'rythusaathi_voice_free_uses';
+
 export const VoiceAssistant: React.FC = () => {
-  const { language, setLanguage, farmer, t, compareSlugs } = useApp();
+  const { language, setLanguage, farmer, t, compareSlugs, plans } = useApp();
   const navigate = useNavigate();
 
   const [open, setOpen] = useState(false);
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [freeUses, setFreeUses] = useState<number>(() => {
+    const raw = Number(localStorage.getItem(VOICE_USES_KEY) || '0');
+    return Number.isNaN(raw) ? 0 : raw;
+  });
   const [listening, setListening] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -126,9 +136,25 @@ export const VoiceAssistant: React.FC = () => {
     return false;
   };
 
+  const freeLeft = Math.max(0, VOICE_FREE_LIMIT - freeUses);
+  const canUseVoice = plans.voiceUnlocked || freeLeft > 0;
+
+  const consumeFreeUse = () => {
+    if (plans.voiceUnlocked) return true;
+    if (freeUses >= VOICE_FREE_LIMIT) {
+      setShowPayModal(true);
+      return false;
+    }
+    const next = freeUses + 1;
+    setFreeUses(next);
+    localStorage.setItem(VOICE_USES_KEY, String(next));
+    return true;
+  };
+
   const handleQuery = async (text: string) => {
     const clean = text.trim();
     if (!clean) return;
+    if (!consumeFreeUse()) return;
     setTranscript(clean);
     setManualInput('');
     stopSpeaking();
@@ -159,6 +185,11 @@ export const VoiceAssistant: React.FC = () => {
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setSupported(false);
+      return;
+    }
+
+    if (!canUseVoice) {
+      setShowPayModal(true);
       return;
     }
 
@@ -239,6 +270,37 @@ export const VoiceAssistant: React.FC = () => {
           </div>
 
           <div className="p-5">
+            {!canUseVoice ? (
+              <div className="py-4 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-harvest-100 text-harvest-700">
+                  <Lock className="h-8 w-8" />
+                </div>
+                <h4 className="mt-3 text-lg font-extrabold text-brand-950">
+                  Free Tries Used (2/2)
+                </h4>
+                <p className="mt-1 text-xs text-stone-600">
+                  Unlock unlimited Voice Assistant in Telugu, Kannada, Hindi & English.
+                </p>
+                <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm font-extrabold text-brand-900">
+                  ₹50 one-time
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPayModal(true)}
+                  className="btn-primary mt-4 w-full !py-2.5 !text-sm"
+                >
+                  Pay ₹50 & Unlock Voice
+                </button>
+              </div>
+            ) : (
+              <>
+            {!plans.voiceUnlocked && (
+              <div className="mb-3 text-center">
+                <span className="rounded-full bg-brand-100 px-3 py-1 text-[11px] font-bold text-brand-800">
+                  {freeLeft} free {freeLeft === 1 ? 'try' : 'tries'} left • then ₹50
+                </span>
+              </div>
+            )}
             {/* Big Mic Button */}
             <div className="flex flex-col items-center">
               <button
@@ -343,9 +405,17 @@ export const VoiceAssistant: React.FC = () => {
               <MessageSquare className="h-3.5 w-3.5" />
               {t('voice_open_chat')}
             </button>
+              </>
+            )}
           </div>
         </div>
       )}
+
+      <PaymentModal
+        open={showPayModal}
+        planKey="voice_50"
+        onClose={() => setShowPayModal(false)}
+      />
     </>
   );
 };

@@ -1,92 +1,57 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, CheckSquare, ExternalLink, ShieldAlert, Square } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ExternalLink } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SchemeIcon } from '../components/SchemeIcon';
 
 export const DocumentsPage: React.FC = () => {
-  const { schemes, getLocalChecklist, updateChecklist, localizeScheme, localizeCategory, localizeDoc, t, farmer } = useApp();
+  const { schemes, localizeScheme, localizeDoc, t, isDocUploaded } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedSlug = searchParams.get('scheme') || schemes[0]?.slug || 'pm-kisan';
-  const [saving, setSaving] = useState(false);
 
   const selectedScheme = useMemo(
     () => schemes.find((s) => s.slug === selectedSlug) || schemes[0],
     [schemes, selectedSlug]
   );
 
-  const checklist = selectedScheme ? getLocalChecklist(selectedScheme.id) : {};
-
-  const handleToggle = async (docKey: string) => {
-    if (!selectedScheme) return;
-    setSaving(true);
-    try {
-      const next = { ...checklist, [docKey]: !checklist[docKey] };
-      await updateChecklist(selectedScheme.id, next);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const totalDocs = selectedScheme?.required_documents.length || 0;
-  const readyDocs = selectedScheme
-    ? selectedScheme.required_documents.filter((d) => checklist[d.doc_key]).length
-    : 0;
-  const progress = totalDocs > 0 ? Math.round((readyDocs / totalDocs) * 100) : 0;
+  const schemeDocs = selectedScheme?.required_documents || [];
+  const availableCount = schemeDocs.filter((d) => Boolean(isDocUploaded(d.doc_key))).length;
+  const percentage =
+    schemeDocs.length > 0 ? Math.round((availableCount / schemeDocs.length) * 100) : 0;
+  const missingDocs = schemeDocs.filter((d) => !isDocUploaded(d.doc_key));
+  const isReady = percentage >= 75;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-800">
-            <CheckSquare className="h-4 w-4" />
-            {t('docs_badge')}
-          </span>
-          <h1 className="mt-2 text-3xl font-extrabold text-brand-950">
-            {t('docs_title')}
-          </h1>
-          <p className="mt-1 text-sm text-stone-600">
-            {t('docs_sub')}
-          </p>
-        </div>
-        <span className="text-xs font-medium text-stone-500">
-          {farmer ? 'Synced to your farmer account (SQLite)' : 'Saved locally on this device'}
-        </span>
-      </div>
+      <h1 className="text-3xl font-extrabold text-brand-950">{t('docs_title')}</h1>
 
-      {/* Safety Notice */}
-      <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-harvest-50 p-4 text-sm text-amber-950">
-        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-harvest-600" />
-        <span>
-          <strong>{t('privacy_protection')}:</strong> {t('privacy_note')}
-        </span>
-      </div>
-
-      {/* Scheme Selector */}
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        {/* Scheme Selector with Percentage */}
         <div className="card p-4">
-          <h2 className="mb-3 px-2 text-sm font-bold uppercase tracking-wider text-stone-500">
-            {t('select_scheme')}
-          </h2>
           <div className="space-y-1.5">
             {schemes.map((s) => {
-              const sCheck = getLocalChecklist(s.id);
-              const done = s.required_documents.filter((d) => sCheck[d.doc_key]).length;
+              const total = s.required_documents.length;
+              const done = s.required_documents.filter((d) => Boolean(isDocUploaded(d.doc_key))).length;
+              const pct = total > 0 ? Math.round((done / total) * 100) : 0;
               const active = selectedScheme?.slug === s.slug;
               return (
                 <button
                   key={s.slug}
                   onClick={() => setSearchParams({ scheme: s.slug })}
                   className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-3 text-left transition ${
-                    active ? 'bg-brand-100 text-brand-950' : 'hover:bg-cream-50 text-stone-700'
+                    active ? 'bg-brand-100 text-brand-950' : 'text-stone-700 hover:bg-cream-50'
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <SchemeIcon icon={s.icon} accent={s.accent_color} className="h-9 w-9" />
                     <span className="truncate text-sm font-bold">{s.short_name}</span>
                   </div>
-                  <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-brand-800 shadow-sm">
-                    {done}/{s.required_documents.length}
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                      pct >= 75 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {pct}%
                   </span>
                 </button>
               );
@@ -94,84 +59,94 @@ export const DocumentsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Checklist Panel */}
+        {/* Readiness Percentage + Required Documents (No Upload) */}
         <div className="card p-6 sm:p-8 lg:col-span-2">
-          {selectedScheme ? (
+          {selectedScheme && (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
-                    {localizeCategory(selectedScheme.category)}
-                  </span>
-                  <h2 className="mt-1 text-2xl font-extrabold text-brand-950">
-                    {localizeScheme(selectedScheme, 'name')}
-                  </h2>
-                </div>
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="text-xl font-extrabold text-brand-950 sm:text-2xl">
+                  {localizeScheme(selectedScheme, 'name')}
+                </h2>
                 <div className="text-right">
-                  <p className="text-2xl font-extrabold text-brand-800">{progress}%</p>
-                  <p className="text-xs text-stone-500">
-                    {readyDocs} / {totalDocs} {t('ready_of')}
+                  <p
+                    className={`text-3xl font-extrabold ${
+                      isReady ? 'text-emerald-700' : 'text-amber-600'
+                    }`}
+                  >
+                    {percentage}%
+                  </p>
+                  <p className="text-xs font-semibold text-stone-500">
+                    {availableCount} / {schemeDocs.length}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-brand-100">
+              <div className="mt-4 h-3.5 w-full overflow-hidden rounded-full bg-stone-200">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-500 transition-all duration-300"
-                  style={{ width: `${progress}%` }}
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    isReady
+                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-500'
+                      : 'bg-gradient-to-r from-amber-500 to-amber-400'
+                  }`}
+                  style={{ width: `${percentage}%` }}
                 />
               </div>
 
-              <div className="mt-6 space-y-3">
-                {selectedScheme.required_documents.map((doc) => {
-                  const checked = Boolean(checklist[doc.doc_key]);
+              {/* 75% Readiness Badge */}
+              <div
+                className={`mt-4 flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-bold ${
+                  isReady
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-amber-200 bg-amber-50 text-amber-900'
+                }`}
+              >
+                {isReady ? (
+                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                ) : (
+                  <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" />
+                )}
+                <span>
+                  {isReady
+                    ? `${percentage}% Ready (Above 75%)`
+                    : `${percentage}% Ready — Needs more documents`}
+                  {missingDocs.length > 0
+                    ? ` • Still needed: ${missingDocs.map((d) => localizeDoc(d).name).join(', ')}`
+                    : ' • All required documents available'}
+                </span>
+              </div>
+
+              {/* Clean Required Documents List */}
+              <ul className="mt-6 space-y-2.5">
+                {schemeDocs.map((doc) => {
+                  const available = Boolean(isDocUploaded(doc.doc_key));
                   const ld = localizeDoc(doc);
                   return (
-                    <button
+                    <li
                       key={doc.doc_key}
-                      type="button"
-                      disabled={saving}
-                      onClick={() => handleToggle(doc.doc_key)}
-                      className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition ${
-                        checked
-                          ? 'border-emerald-300 bg-emerald-50/70'
-                          : 'border-stone-200 bg-white hover:border-brand-300'
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5 ${
+                        available
+                          ? 'border-emerald-200 bg-emerald-50/70'
+                          : 'border-amber-200 bg-amber-50/50'
                       }`}
                     >
-                      {checked ? (
-                        <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+                      <span className="text-base font-bold text-stone-900">{ld.name}</span>
+                      {available ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Available
+                        </span>
                       ) : (
-                        <Square className="mt-0.5 h-6 w-6 shrink-0 text-stone-400" />
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+                          <AlertCircle className="h-3.5 w-3.5" /> Still Needed
+                        </span>
                       )}
-                      <div className="flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span
-                            className={`text-base font-bold ${
-                              checked ? 'text-emerald-900 line-through decoration-emerald-500/60' : 'text-stone-900'
-                            }`}
-                          >
-                            {ld.name}
-                          </span>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                              doc.is_mandatory
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-stone-100 text-stone-600'
-                            }`}
-                          >
-                            {doc.is_mandatory ? t('required') : t('if_applicable')}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm text-stone-600">{ld.desc}</p>
-                      </div>
-                    </button>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
 
               <div className="mt-6 flex flex-wrap gap-3 border-t border-stone-100 pt-5">
                 <Link to={`/guide?scheme=${selectedScheme.slug}`} className="btn-primary !py-2.5 !text-sm">
-                  {t('next_guide')}
+                  {t('nav_guide')}
                 </Link>
                 <a
                   href={selectedScheme.official_url}
@@ -183,8 +158,6 @@ export const DocumentsPage: React.FC = () => {
                 </a>
               </div>
             </>
-          ) : (
-            <p className="text-stone-500">Loading schemes...</p>
           )}
         </div>
       </div>

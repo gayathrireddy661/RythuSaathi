@@ -12,6 +12,7 @@ import {
   Menu,
   Sprout,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -29,7 +30,7 @@ export const Navbar: React.FC = () => {
     { to: '/schemes', label: t('nav_schemes'), icon: Sprout },
     { to: '/eligibility', label: t('nav_eligibility'), icon: ClipboardCheck },
     { to: '/documents', label: t('nav_documents'), icon: CheckSquare },
-    { to: '/guide', label: t('nav_guide'), icon: BookOpenCheck },
+    { to: '/agent', label: 'Bulk ₹799', icon: Users },
     { to: '/assistant', label: t('nav_assistant'), icon: Bot },
   ];
 

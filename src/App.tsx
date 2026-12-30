@@ -16,6 +16,7 @@ import { GuidePage } from './pages/GuidePage';
 import { AssistantPage } from './pages/AssistantPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { AgentPage } from './pages/AgentPage';
 
 export function App() {
   return (
@@ -36,6 +37,7 @@ export function App() {
               <Route path="/assistant" element={<AssistantPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/agent" element={<AgentPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>

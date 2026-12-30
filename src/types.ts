@@ -13,6 +13,7 @@ export interface Farmer {
   owns_land: 'yes' | 'no' | 'unsure' | string;
   has_bank_account: 'yes' | 'no' | 'unsure' | string;
   preferred_language: Language;
+  common_docs?: Record<string, boolean>;
   is_demo?: number;
   created_at?: string;
   updated_at?: string;
@@ -161,4 +162,47 @@ export interface ChatMessage {
   sources?: ChatSource[];
   provider?: string;
   created_at?: string;
+}
+
+export type PlanKey = 'eligibility_49' | 'voice_50' | 'agent_799';
+
+export interface PlanStatus {
+  eligibilityUnlocked: boolean;
+  voiceUnlocked: boolean;
+  agentUnlocked: boolean;
+  records: Array<{
+    id: number;
+    plan_key: PlanKey;
+    amount_inr: number;
+    payment_method: string;
+    status: string;
+    created_at: string;
+  }>;
+}
+
+export interface ManagedFarmer {
+  id: number;
+  agent_farmer_id: number | null;
+  name: string;
+  mobile: string;
+  state: string;
+  district: string;
+  village: string;
+  owns_land: string;
+  land_size_acres: number;
+  farming_type: string;
+  farmer_category: string;
+  has_bank_account: string;
+  eligible_count: number;
+  created_at: string;
+}
+
+export interface UploadedDocument {
+  id?: number;
+  farmer_id?: number;
+  doc_key: string;
+  file_name: string;
+  mime_type: string;
+  image_data: string;
+  uploaded_at?: string;
 }

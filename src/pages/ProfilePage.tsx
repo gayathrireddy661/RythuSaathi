@@ -1,14 +1,56 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, CheckCircle2, ExternalLink, Save, Trash2, User } from 'lucide-react';
+import { Bookmark, Camera, CheckCircle2, ExternalLink, FileCheck2, Save, Trash2, User } from 'lucide-react';
 import { api } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { FARMING_TYPES, INDIAN_STATES } from '../data/constants';
 import { LANGUAGE_OPTIONS } from '../i18n/translations';
+import { processDocumentPhoto } from '../utils/imageCheck';
 import type { Language } from '../types';
 
+const PROFILE_DOC_OPTIONS = [
+  { key: 'aadhaar', label: 'Aadhaar Card' },
+  { key: 'bank_passbook', label: 'Bank Passbook' },
+  { key: 'land_records', label: 'Land Records' },
+  { key: 'photo', label: 'Passport Photo' },
+  { key: 'sowing_cert', label: 'Sowing Certificate' },
+  { key: 'caste_cert', label: 'Caste / Income Certificate' },
+];
+
 export const ProfilePage: React.FC = () => {
-  const { farmer, setFarmer, savedSchemes, refreshSavedSchemes, localizeCategory, localizeFarmingType, t } = useApp();
+  const {
+    farmer,
+    setFarmer,
+    savedSchemes,
+    refreshSavedSchemes,
+    localizeCategory,
+    localizeFarmingType,
+    t,
+    isDocUploaded,
+    uploadDocPhoto,
+    deleteDocPhoto,
+  } = useApp();
+  const [docError, setDocError] = useState('');
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+
+  const handleDocUpdate = async (docKey: string, file?: File | null) => {
+    if (!file) return;
+    setDocError('');
+    setUploadingKey(docKey);
+    try {
+      const processed = await processDocumentPhoto(file, docKey);
+      await uploadDocPhoto({
+        doc_key: docKey,
+        file_name: processed.file_name,
+        mime_type: processed.mime_type,
+        image_data: processed.image_data,
+      });
+    } catch (err) {
+      setDocError(err instanceof Error ? err.message : 'Could not update document photo.');
+    } finally {
+      setUploadingKey(null);
+    }
+  };
 
   const [form, setForm] = useState({
     name: farmer?.name || '',
@@ -240,6 +282,94 @@ export const ProfilePage: React.FC = () => {
               ))}
             </div>
           )}
+        </div>
+      </div>
+
+      {/* My Documents Box — view & update documents collected at registration/login */}
+      <div className="card mt-6 p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-100 text-brand-800">
+              <FileCheck2 className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-xl font-extrabold text-brand-950">My Documents</h2>
+              <p className="text-xs text-stone-500">
+                Documents collected at registration (image quality checked) — update or replace them anytime. Official authenticity requires UIDAI / DigiLocker verification.
+              </p>
+            </div>
+          </div>
+          <Link to="/documents" className="text-sm font-bold text-brand-700 hover:underline">
+            View Scheme Readiness →
+          </Link>
+        </div>
+
+        {docError && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700">
+            {docError}
+          </div>
+        )}
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {PROFILE_DOC_OPTIONS.map((doc) => {
+            const uploaded = isDocUploaded(doc.key);
+            const isBusy = uploadingKey === doc.key;
+            return (
+              <div
+                key={doc.key}
+                className={`rounded-2xl border p-4 ${
+                  uploaded
+                    ? 'border-emerald-200 bg-emerald-50/50'
+                    : 'border-stone-200 bg-cream-50/50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-bold text-stone-900">{doc.label}</p>
+                  {uploaded ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      <CheckCircle2 className="h-3 w-3" /> Saved
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-stone-200 px-2 py-0.5 text-[10px] font-bold text-stone-600">
+                      Not Uploaded
+                    </span>
+                  )}
+                </div>
+
+                {uploaded && (
+                  <img
+                    src={uploaded.image_data}
+                    alt={doc.label}
+                    className="mt-3 h-28 w-full rounded-xl object-cover shadow-sm"
+                  />
+                )}
+
+                <div className="mt-3 flex items-center gap-2">
+                  <label className="btn-secondary flex-1 cursor-pointer !px-3 !py-2 !text-xs">
+                    <Camera className="h-3.5 w-3.5" />
+                    {isBusy ? 'Saving...' : uploaded ? 'Update Photo' : 'Upload Photo'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      onChange={(e) => handleDocUpdate(doc.key, e.target.files?.[0])}
+                    />
+                  </label>
+                  {uploaded && (
+                    <button
+                      type="button"
+                      onClick={() => deleteDocPhoto(doc.key)}
+                      title="Remove photo"
+                      className="rounded-xl border border-red-200 bg-red-50 p-2 text-red-600 hover:bg-red-100"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

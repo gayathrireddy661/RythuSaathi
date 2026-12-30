@@ -1,9 +1,13 @@
 import type {
   EligibilityResponse,
   Farmer,
+  ManagedFarmer,
   NotificationItem,
+  PlanKey,
+  PlanStatus,
   SavedScheme,
   Scheme,
+  UploadedDocument,
 } from '../types';
 
 const API_BASE = '/api';
@@ -37,6 +41,18 @@ export const api = {
     request<{ farmer: Farmer }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ mobile, password }),
+    }),
+
+  sendOtp: (mobile: string) =>
+    request<{ ok: boolean; message: string; demo_otp?: string }>('/auth/send-otp', {
+      method: 'POST',
+      body: JSON.stringify({ mobile }),
+    }),
+
+  resetPassword: (mobile: string, otp: string, new_password: string) =>
+    request<{ ok: boolean; message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ mobile, otp, new_password }),
     }),
 
   demoLogin: () =>
@@ -116,4 +132,61 @@ export const api = {
       : `session_id=${encodeURIComponent(sessionId)}`;
     return request<{ ok: boolean }>(`/chat/history?${qs}`, { method: 'DELETE' });
   },
+
+  getPaymentStatus: (farmerId?: number | null, sessionId = 'default') => {
+    const qs = farmerId
+      ? `farmer_id=${farmerId}`
+      : `session_id=${encodeURIComponent(sessionId)}`;
+    return request<PlanStatus>(`/payments/status?${qs}`);
+  },
+
+  checkoutPlan: (payload: {
+    plan_key: PlanKey;
+    farmer_id?: number | null;
+    session_id?: string;
+    payment_method?: string;
+    transaction_id: string;
+  }) =>
+    request<{ ok: boolean; transaction_id?: string } & PlanStatus>('/payments/checkout', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getUploadedDocuments: (farmerId: number) =>
+    request<{ documents: UploadedDocument[] }>(`/farmers/${farmerId}/documents`),
+
+  uploadDocument: (
+    farmerId: number,
+    payload: { doc_key: string; file_name: string; mime_type: string; image_data: string }
+  ) =>
+    request<{ document: UploadedDocument }>(`/farmers/${farmerId}/documents`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteDocument: (farmerId: number, docKey: string) =>
+    request<{ ok: boolean }>(`/farmers/${farmerId}/documents/${encodeURIComponent(docKey)}`, {
+      method: 'DELETE',
+    }),
+
+  getManagedFarmers: (agentId?: number | null, sessionId = 'default') => {
+    const qs = agentId
+      ? `agent_id=${agentId}`
+      : `session_id=${encodeURIComponent(sessionId)}`;
+    return request<{ farmers: ManagedFarmer[] }>(`/agent/farmers?${qs}`);
+  },
+
+  addManagedFarmer: (payload: Record<string, unknown>) =>
+    request<{ farmer: ManagedFarmer; evaluation: EligibilityResponse }>('/agent/farmers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  checkManagedFarmer: (id: number) =>
+    request<{ farmer: ManagedFarmer; evaluation: EligibilityResponse }>(`/agent/farmers/${id}/check`, {
+      method: 'POST',
+    }),
+
+  deleteManagedFarmer: (id: number) =>
+    request<{ ok: boolean }>(`/agent/farmers/${id}`, { method: 'DELETE' }),
 };

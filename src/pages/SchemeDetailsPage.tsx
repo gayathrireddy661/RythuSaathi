@@ -20,7 +20,7 @@ import type { Scheme } from '../types';
 
 export const SchemeDetailsPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { schemes, localizeScheme, localizeCategory, localizeDoc, localizeStep, t, isSchemeSaved, toggleSaveScheme, language } = useApp();
+  const { schemes, localizeScheme, localizeCategory, localizeDoc, localizeStep, t, isSchemeSaved, toggleSaveScheme, language, isDocUploaded } = useApp();
   const [scheme, setScheme] = useState<Scheme | null>(() => {
     const found = schemes.find((s) => s.slug === slug);
     if (found) return found;
@@ -206,23 +206,36 @@ export const SchemeDetailsPage: React.FC = () => {
           <ul className="mt-4 space-y-3">
             {scheme.required_documents.map((d) => {
               const ld = localizeDoc(d);
+              const uploaded = Boolean(isDocUploaded(d.doc_key));
               return (
-                <li key={d.id} className="rounded-xl border border-stone-200 bg-cream-50/70 p-3">
+                <li
+                  key={d.id}
+                  className={`rounded-xl border p-3 ${
+                    uploaded
+                      ? 'border-emerald-200 bg-emerald-50/70'
+                      : 'border-harvest-500/40 bg-harvest-50/40'
+                  }`}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-stone-900">{ld.name}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        d.is_mandatory ? 'bg-amber-100 text-amber-800' : 'bg-stone-200 text-stone-700'
-                      }`}
-                    >
-                      {d.is_mandatory ? t('required') : t('if_applicable')}
-                    </span>
+                    {uploaded ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3" /> Already Uploaded
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                        Upload Needed
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-xs text-stone-600">{ld.desc}</p>
                 </li>
               );
             })}
           </ul>
+          <Link to={`/documents?scheme=${scheme.slug}`} className="btn-primary mt-4 w-full !py-2.5 !text-sm">
+            Upload Missing Documents
+          </Link>
         </div>
       </div>
 

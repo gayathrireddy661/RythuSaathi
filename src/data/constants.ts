@@ -64,3 +64,34 @@ export const DEMO_OFFICES = [
     hours: 'Mon–Sat, 9:00 AM – 7:00 PM (Indicative)',
   },
 ];
+
+export const NEARBY_SERVICES = [
+  {
+    id: 'csc',
+    name: 'CSC Help Centre',
+    distance: '1.2 km',
+    phone: '1800-180-1551',
+    image: '/images/service-csc.jpg',
+  },
+  {
+    id: 'soil',
+    name: 'Soil Testing Lab',
+    distance: '2.8 km',
+    phone: '1800-180-1551',
+    image: '/images/service-soil.jpg',
+  },
+  {
+    id: 'solar',
+    name: 'Solar Pump Partner',
+    distance: '3.5 km',
+    phone: '1800-180-1551',
+    image: '/images/service-solar.jpg',
+  },
+  {
+    id: 'seeds',
+    name: 'Seeds & Tools Store',
+    distance: '0.9 km',
+    phone: '1800-180-1551',
+    image: '/images/service-seeds.jpg',
+  },
+];

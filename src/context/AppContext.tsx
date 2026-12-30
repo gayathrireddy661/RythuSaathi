@@ -14,9 +14,12 @@ import type {
   Farmer,
   Language,
   NotificationItem,
+  PlanKey,
+  PlanStatus,
   RequiredDocument,
   SavedScheme,
   Scheme,
+  UploadedDocument,
 } from '../types';
 
 interface AppContextValue {
@@ -45,6 +48,14 @@ interface AppContextValue {
   clearCompare: () => void;
   aiConfigured: boolean;
   loadingSchemes: boolean;
+  plans: PlanStatus;
+  refreshPlans: (farmerId?: number | null) => Promise<void>;
+  unlockPlan: (planKey: PlanKey, paymentMethod: string, transactionId: string) => Promise<PlanStatus>;
+  uploadedDocs: UploadedDocument[];
+  refreshUploadedDocs: (farmerId?: number | null) => Promise<void>;
+  uploadDocPhoto: (doc: { doc_key: string; file_name: string; mime_type: string; image_data: string }) => Promise<void>;
+  deleteDocPhoto: (docKey: string) => Promise<void>;
+  isDocUploaded: (docKey: string) => UploadedDocument | undefined;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -83,6 +94,116 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [compareSlugs, setCompareSlugs] = useState<string[]>([]);
   const [aiConfigured, setAiConfigured] = useState(false);
   const [loadingSchemes, setLoadingSchemes] = useState(true);
+  const [plans, setPlans] = useState<PlanStatus>({
+    eligibilityUnlocked: false,
+    voiceUnlocked: false,
+    agentUnlocked: false,
+    records: [],
+  });
+
+  const refreshPlans = useCallback(
+    async (farmerId?: number | null) => {
+      try {
+        const res = await api.getPaymentStatus(farmerId !== undefined ? farmerId : farmer?.id || null);
+        setPlans(res);
+      } catch (err) {
+        console.warn('Could not load plan status:', err);
+      }
+    },
+    [farmer?.id]
+  );
+
+  useEffect(() => {
+    refreshPlans(farmer?.id || null);
+  }, [farmer?.id, refreshPlans]);
+
+  const [uploadedDocs, setUploadedDocs] = useState<UploadedDocument[]>([]);
+
+  const refreshUploadedDocs = useCallback(
+    async (farmerId?: number | null) => {
+      const id = farmerId !== undefined ? farmerId : farmer?.id;
+      if (!id) {
+        try {
+          const cached = localStorage.getItem('rythusaathi_guest_docs');
+          setUploadedDocs(cached ? JSON.parse(cached) : []);
+        } catch {
+          setUploadedDocs([]);
+        }
+        return;
+      }
+      try {
+        const res = await api.getUploadedDocuments(id);
+        setUploadedDocs(res.documents);
+      } catch (err) {
+        console.warn('Could not load uploaded documents:', err);
+      }
+    },
+    [farmer?.id]
+  );
+
+  useEffect(() => {
+    refreshUploadedDocs(farmer?.id || null);
+  }, [farmer?.id, refreshUploadedDocs]);
+
+  const uploadDocPhoto = useCallback(
+    async (doc: { doc_key: string; file_name: string; mime_type: string; image_data: string }) => {
+      if (farmer?.id) {
+        await api.uploadDocument(farmer.id, doc);
+        await refreshUploadedDocs(farmer.id);
+      } else {
+        setUploadedDocs((prev) => {
+          const next = [...prev.filter((d) => d.doc_key !== doc.doc_key), doc];
+          try {
+            localStorage.setItem('rythusaathi_guest_docs', JSON.stringify(next));
+          } catch {
+            // ignore storage quota errors
+          }
+          return next;
+        });
+      }
+    },
+    [farmer?.id, refreshUploadedDocs]
+  );
+
+  const deleteDocPhoto = useCallback(
+    async (docKey: string) => {
+      if (farmer?.id) {
+        await api.deleteDocument(farmer.id, docKey);
+        await refreshUploadedDocs(farmer.id);
+      } else {
+        setUploadedDocs((prev) => {
+          const next = prev.filter((d) => d.doc_key !== docKey);
+          localStorage.setItem('rythusaathi_guest_docs', JSON.stringify(next));
+          return next;
+        });
+      }
+    },
+    [farmer?.id, refreshUploadedDocs]
+  );
+
+  const isDocUploaded = useCallback(
+    (docKey: string) => uploadedDocs.find((d) => d.doc_key === docKey),
+    [uploadedDocs]
+  );
+
+  const unlockPlan = useCallback(
+    async (planKey: PlanKey, paymentMethod = 'UPI', transactionId = '') => {
+      const res = await api.checkoutPlan({
+        plan_key: planKey,
+        farmer_id: farmer?.id || null,
+        payment_method: paymentMethod,
+        transaction_id: transactionId,
+      });
+      setPlans({
+        eligibilityUnlocked: res.eligibilityUnlocked,
+        voiceUnlocked: res.voiceUnlocked,
+        agentUnlocked: res.agentUnlocked,
+        records: res.records,
+      });
+      return res;
+    },
+    [farmer?.id]
+  );
 
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
@@ -226,16 +347,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const getLocalChecklist = useCallback(
     (schemeId: number): Record<string, boolean> => {
+      const commonDefaults = farmer?.common_docs || {};
       const found = savedSchemes.find((s) => s.scheme_id === schemeId);
-      if (found?.checklist) return found.checklist;
+      if (found?.checklist) {
+        return { ...commonDefaults, ...found.checklist };
+      }
       try {
         const raw = localStorage.getItem(`${STORAGE_CHECKLIST_PREFIX}${schemeId}`);
-        return raw ? JSON.parse(raw) : {};
+        return raw ? { ...commonDefaults, ...JSON.parse(raw) } : { ...commonDefaults };
       } catch {
-        return {};
+        return { ...commonDefaults };
       }
     },
-    [savedSchemes]
+    [savedSchemes, farmer?.common_docs]
   );
 
   const toggleSaveScheme = useCallback(
@@ -318,6 +442,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         clearCompare,
         aiConfigured,
         loadingSchemes,
+        plans,
+        refreshPlans,
+        unlockPlan,
+        uploadedDocs,
+        refreshUploadedDocs,
+        uploadDocPhoto,
+        deleteDocPhoto,
+        isDocUploaded,
       }}
     >
       {children}
